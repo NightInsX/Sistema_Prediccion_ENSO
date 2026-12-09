@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+markers = [
+    "integration: pruebas que requieren base de datos, red o servicios externos",
+]
