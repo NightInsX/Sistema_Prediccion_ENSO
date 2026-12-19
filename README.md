@@ -25,3 +25,19 @@ Una aplicación con interfaz gráfica que permite:
 - Obtener la métrica general de un modelo optimizado, a partir de los modelos entrenados y validados.
 - Guardar y cargar modelos.
 - Reentrenar modelos con nuevos datos y obtener un nuevo modelo optimizado.
+
+## Estructura del repositorio
+
+```text
+Sistema_Prediccion_ENSO/
+├── .github/workflows/       # Integración continua (GitHub Actions)
+├── datos/                   # Conjuntos de datos de entrada en formato CSV
+├── docs/                    # Documentación técnica, plan e informe de pruebas
+├── src/                     # Código fuente de la aplicación
+│   ├── main.py              # Menú principal interactivo (CLI)
+│   ├── entrada_datos.py     # Carga y validación de ficheros CSV
+│   ├── cargador_modelos.py  # Carga y verificación de modelos (.joblib / .pkl)
+│   ├── gestor_demanda.py    # Ventana temporal e inferencia de demanda prevista
+│   └── visualizador_demanda.py # Interfaz gráfica (Tkinter + Matplotlib)
+├── tests/                   # Pruebas unitarias y funcionales con Pytest
+└── requirements.txt         # Dependencias del proyecto
