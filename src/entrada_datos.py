@@ -1,6 +1,6 @@
 from csv import reader
-import os
 from datetime import datetime
+import os
 
 FORMATOS_DATA = [
     "%Y-%m-%d",
@@ -8,6 +8,7 @@ FORMATOS_DATA = [
     "%Y-%m-%d %H:%M:%S",
     "%d/%m/%Y %H:%M:%S",
 ]
+
 
 def converter_valor(valor):
     valor = valor.strip()
@@ -29,48 +30,74 @@ def converter_valor(valor):
     return valor
 
 
+def cargar_datos_cli() -> dict | None:
+    """Lista los CSV de la carpeta datos/, permite elegir uno y devuelve su contenido."""
+    ruta_directorio = os.path.dirname(os.path.realpath(__file__))
+    if ruta_directorio.endswith("src"):
+        ruta_datos = os.path.join(ruta_directorio, "..", "datos")
+    else:
+        ruta_datos = os.path.join(ruta_directorio, "datos")
 
-ruta_directorio = os.path.dirname(os.path.realpath(__file__))
-if ruta_directorio.endswith("src"):
-    ruta_datos = ruta_directorio + "/../datos/"
-elif ruta_directorio.endswith("Sistema_Prediccion_ENSO"):
-    ruta_datos = ruta_directorio + "/datos/"
+    if not os.path.isdir(ruta_datos):
+        print(f"Erro: non se atopou o directorio '{ruta_datos}'")
+        return None
 
-for _,  _, files in os.walk(ruta_datos):
-    ficheiros = files
+    ficheiros = [f for f in os.listdir(ruta_datos) if os.path.isfile(os.path.join(ruta_datos, f))]
+    if not ficheiros:
+        print("Erro: non hai ficheiros na carpeta datos/")
+        return None
 
-for i, file in enumerate(ficheiros):
-    print(i, f"- {file}")
-try:
-    escolla = int(input(""))
-    datos = ficheiros[escolla]
+    print("\nFicheiros dispoñibles en datos/:")
+    for i, file in enumerate(ficheiros):
+        print(f"  {i} - {file}")
+
+    try:
+        escolla = int(input("Selecciona o número de ficheiro: "))
+        datos = ficheiros[escolla]
+    except (ValueError, IndexError):
+        print("Cachis: selección non válida.")
+        return None
+
     if not datos.endswith(".csv"):
-        datos = None
-except ValueError:
-    print("Cachis")
-    
+        print("Erro: o ficheiro seleccionado non é un .csv")
+        return None
 
-try:
-    with open(f"{ruta_datos}{datos}", "r") as f:
-        contido = reader(f)
-        encabezado = next(contido)
+    ruta_completa = os.path.join(ruta_datos, datos)
+    try:
+        with open(ruta_completa, "r", encoding="utf-8") as f:
+            contido = list(reader(f))
+
+        if not contido:
+            print("Erro: o ficheiro CSV está baleiro.")
+            return None
+
+        encabezado = contido[0]
+        filas_datos = contido[1:]
         indice = {nome: i for i, nome in enumerate(encabezado)}
         print(indice)
 
-
-        print("="*20, "\nEncabezado: ", f"\n{encabezado}")
-
-        print("="*20, "\nPrimeiras liñas: ")
-        cont_tmp = 0
-        for fila in contido:
-            if cont_tmp > 3:
-                break
+        print("=" * 20, "\nEncabezado: ", f"\n{encabezado}")
+        print("=" * 20, "\nPrimeiras liñas: ")
+        for fila in filas_datos[:4]:
             print(fila)
-            cont_tmp += 1
 
         contido_chuli = [
             [converter_valor(valor) for valor in fila]
-            for fila in contido]
-        print(contido_chuli)
-except FileNotFoundError:
-    print("Erro: ficheiro non atopado ou inválido")
+            for fila in filas_datos
+        ]
+        print(f"\n[OK] Ficheiro '{datos}' cargado ({len(contido_chuli)} filas).")
+
+        return {
+            "archivo": datos,
+            "encabezado": encabezado,
+            "indice": indice,
+            "filas": contido_chuli,
+        }
+
+    except FileNotFoundError:
+        print("Erro: ficheiro non atopado ou inválido")
+        return None
+
+
+if __name__ == "__main__":
+    cargar_datos_cli()

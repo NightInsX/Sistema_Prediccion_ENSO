@@ -1,13 +1,14 @@
-import os
 from cargador_modelos import cargar_modelo_cli, mostrar_info_modelo
-
-# Descomenta e importa aquí los módulos del resto del equipo cuando estén listos:
-# from entrada_datos import cargar_datos_cli
+from entrada_datos import cargar_datos_cli
 
 
-def mostrar_estado(datos, paquete_modelo: dict | None) -> None:
+def mostrar_estado(datos: dict | None, paquete_modelo: dict | None) -> None:
     """Muestra en la cabecera del menú qué recursos están cargados en memoria."""
-    estado_datos = "Cargados" if datos is not None else "No cargados"
+    if datos is not None:
+        estado_datos = f"{datos['archivo']} ({len(datos['filas'])} filas)"
+    else:
+        estado_datos = "No cargados"
+
     if paquete_modelo is not None:
         estado_modelo = (
             f"{paquete_modelo['metodo']} ({paquete_modelo['variable']})"
@@ -28,7 +29,7 @@ def menu_principal() -> None:
 
     while True:
         mostrar_estado(datos_actuales, paquete_modelo)
-        print("1. Cargar datos de entrada")
+        print("1. Cargar datos de entrada (.csv)")
         print("2. Cargar modelo predictivo guardado (.joblib / .pkl)")
         print("3. Ver información del modelo cargado")
         print("4. Realizar predicción / visualizar resultados")
@@ -37,9 +38,9 @@ def menu_principal() -> None:
         opcion = input("\nSelecciona una opción: ").strip()
 
         if opcion == "1":
-            # Sustituye este bloque por la llamada a entrada_datos.py
-            print("\n[INFO] Módulo de entrada de datos pendiente de conectar.")
-            # datos_actuales = cargar_datos_cli()
+            nuevos_datos = cargar_datos_cli()
+            if nuevos_datos is not None:
+                datos_actuales = nuevos_datos
 
         elif opcion == "2":
             nuevo_modelo = cargar_modelo_cli()
@@ -55,6 +56,8 @@ def menu_principal() -> None:
         elif opcion == "4":
             if paquete_modelo is None:
                 print("\n[AVISO] Debes cargar un modelo antes de predecir (opción 2).")
+            elif datos_actuales is None:
+                print("\n[AVISO] Debes cargar datos de entrada antes de predecir (opción 1).")
             else:
                 print("\n[INFO] Módulo de inferencia/visualización pendiente de conectar.")
 
