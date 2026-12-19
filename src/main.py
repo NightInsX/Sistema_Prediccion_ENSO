@@ -54,13 +54,10 @@ def menu_principal() -> None:
                 mostrar_info_modelo(paquete_modelo)
 
         elif opcion == "4":
-            if paquete_modelo is None:
-                print("\n[AVISO] Debes cargar un modelo antes de predecir (opción 2).")
-            elif datos_actuales is None:
-                print("\n[AVISO] Debes cargar datos de entrada antes de predecir (opción 1).")
-            else:
-                print("\n[INFO] Módulo de inferencia/visualización pendiente de conectar.")
-
+            from visualizador_demanda import lanzar_visualizador
+            print("\n[INFO] Abriendo interfaz gráfica del visualizador de demanda...")
+            lanzar_visualizador()
+            
         elif opcion == "0":
             print("\nCerrando la aplicación. ¡Hasta pronto!")
             break
