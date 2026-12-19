@@ -19,19 +19,80 @@ def cargar_demanda_csv() -> dict | None:
         )
         return None
 
-    filas_validas = [
-        fila for fila in datos_csv["filas"]
-        if len(fila) >= 3 and fila[indice["fecha"]] is not None
-    ]
-    if not filas_validas:
+    fechas = []
+    demanda_real = []
+    demanda_programada = []
+
+    for fila in datos_csv["filas"]:
+        if len(fila) < 3:
+            continue
+        fecha = fila[indice["fecha"]]
+        real = fila[indice["demanda_real"]]
+        prog = fila[indice["demanda_programada"]]
+        if fecha is None or real is None or prog is None:
+            continue
+        try:
+            val_real = float(real)
+            val_prog = float(prog)
+        except (TypeError, ValueError):
+            print(f"[ERROR] Valor no numérico en el CSV ('{real}', '{prog}').")
+            return None
+
+        fechas.append(fecha)
+        demanda_real.append(val_real)
+        demanda_programada.append(val_prog)
+
+    if not fechas:
         print("[ERROR] El CSV no contiene registros temporales válidos.")
         return None
 
     return {
         "archivo": datos_csv["archivo"],
-        "fechas": [fila[indice["fecha"]] for fila in filas_validas],
-        "demanda_real": [float(fila[indice["demanda_real"]]) for fila in filas_validas],
-        "demanda_programada": [float(fila[indice["demanda_programada"]]) for fila in filas_validas],
+        "fechas": fechas,
+        "demanda_real": demanda_real,
+        "demanda_programada": demanda_programada,
+    }
+
+
+def generar_demanda_prevista(ventana_temporal: dict, paquete_modelo: dict | None = None) -> dict | None:
+    """Tarea #34: Selecciona el modelo (si no hay uno) y predice toda la ventana temporal."""
+    if paquete_modelo is None:
+        paquete_modelo = cargar_modelo_cli()
+        if paquete_modelo is None:
+            return None
+
+    modelo = paquete_modelo["modelo"]
+    pasos = ventana_temporal["pasos"]
+    n_features = getattr(modelo, "n_features_in_", 1)
+    serie_real = ventana_temporal.get("demanda_real")
+
+    # Construye la matriz de entrada X adaptada al número de variables que espera el modelo
+    caracteristicas = []
+    if serie_real and len(serie_real) == len(pasos):
+        for i in range(len(pasos)):
+            if i < n_features:
+                fila_x = [float(serie_real[0])] * (n_features - i) + [
+                    float(v) for v in serie_real[:i]
+                ]
+            else:
+                fila_x = [float(v) for v in serie_real[i - n_features : i]]
+            caracteristicas.append(fila_x[:n_features])
+    else:
+        for i, paso in enumerate(pasos):
+            hora = paso.hour if isinstance(paso, datetime) else i
+            fila_x = [float(hora)] + [float(i)] * (n_features - 1)
+            caracteristicas.append(fila_x[:n_features])
+
+    X = np.array(caracteristicas, dtype=float)
+    predicciones = modelo.predict(X).tolist()
+
+    print(
+        f"[OK] Curva de demanda prevista generada ({len(predicciones)} puntos) "
+        f"con {paquete_modelo['metodo']}."
+    )
+    return {
+        "modelo": paquete_modelo["metodo"],
+        "demanda_prevista": predicciones,
     }
 
 
@@ -59,37 +120,6 @@ def crear_ventana_temporal(datos_demanda: dict) -> dict:
         f"({len(pasos)} pasos, intervalo: {resolucion})."
     )
     return ventana
-
-
-def generar_demanda_prevista(ventana_temporal: dict, paquete_modelo: dict | None = None) -> dict | None:
-    """Tarea #34: Selecciona el modelo (si no hay uno) y predice toda la ventana temporal."""
-    if paquete_modelo is None:
-        paquete_modelo = cargar_modelo_cli()
-        if paquete_modelo is None:
-            return None
-
-    modelo = paquete_modelo["modelo"]
-    pasos = ventana_temporal["pasos"]
-    n_features = getattr(modelo, "n_features_in_", 1)
-
-    # Construye la matriz de entrada X adaptada al número de variables que espera el modelo
-    caracteristicas = []
-    for i, paso in enumerate(pasos):
-        hora = paso.hour if isinstance(paso, datetime) else i
-        fila_x = [float(hora)] + [float(i)] * (n_features - 1)
-        caracteristicas.append(fila_x[:n_features])
-
-    X = np.array(caracteristicas, dtype=float)
-    predicciones = modelo.predict(X).tolist()
-
-    print(
-        f"[OK] Curva de demanda prevista generada ({len(predicciones)} puntos) "
-        f"con {paquete_modelo['metodo']}."
-    )
-    return {
-        "modelo": paquete_modelo["metodo"],
-        "demanda_prevista": predicciones,
-    }
 
 
 def ejecutar_flujo_demanda() -> dict | None:

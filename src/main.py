@@ -56,8 +56,11 @@ def menu_principal() -> None:
         elif opcion == "4":
             from visualizador_demanda import lanzar_visualizador
             print("\n[INFO] Abriendo interfaz gráfica del visualizador de demanda...")
-            lanzar_visualizador()
-            
+            lanzar_visualizador(
+                datos_iniciales=datos_actuales,
+                paquete_modelo_inicial=paquete_modelo,
+            )
+
         elif opcion == "0":
             print("\nCerrando la aplicación. ¡Hasta pronto!")
             break

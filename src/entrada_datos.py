@@ -64,7 +64,7 @@ def cargar_datos_cli() -> dict | None:
 
     ruta_completa = os.path.join(ruta_datos, datos)
     try:
-        with open(ruta_completa, "r", encoding="utf-8") as f:
+        with open(ruta_completa, "r", encoding="utf-8-sig") as f:
             contido = list(reader(f))
 
         if not contido:

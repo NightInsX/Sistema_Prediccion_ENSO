@@ -34,17 +34,76 @@ def agregar_por_granularidad(fechas: list, valores: list[float], granularidad: s
 
 
 class VisualizadorDemandaGUI:
-    def __init__(self, root: tk.Tk):
+    def __init__(
+        self,
+        root: tk.Tk,
+        datos_iniciales: dict | None = None,
+        paquete_modelo_inicial: dict | None = None,
+    ):
         self.root = root
         self.root.title("CECOEL - Visualizador de Demanda Energética (ENSO)")
         self.root.geometry("1200x780")
 
         self.datos_demanda = None
         self.ventana_temporal = None
-        self.paquete_modelo = None
+        self.paquete_modelo = paquete_modelo_inicial
         self.demanda_prevista = None
 
         self._construir_interfaz()
+
+        if datos_iniciales is not None:
+            self._cargar_datos_desde_cli(datos_iniciales)
+
+        if self.ventana_temporal is not None and self.paquete_modelo is not None:
+            self._accion_predecir_y_graficar()
+        elif self.datos_demanda is not None:
+            self.var_estado.set(
+                f"[OK] CSV '{self.datos_demanda['archivo']}' precargado "
+                f"({len(self.datos_demanda['fechas'])} pasos). Paso 2: Selecciona un modelo."
+            )
+            self._actualizar_graficas()
+        elif self.paquete_modelo is not None:
+            self.var_estado.set(
+                f"[OK] Modelo '{self.paquete_modelo['metodo']}' precargado. "
+                "Paso 1: Carga un archivo CSV de demanda."
+            )
+
+    def _cargar_datos_desde_cli(self, datos_cli: dict) -> None:
+        """Adapta el diccionario de cargar_datos_cli() al formato interno del visualizador."""
+        if {"fechas", "demanda_real", "demanda_programada"}.issubset(datos_cli.keys()):
+            self.datos_demanda = datos_cli
+            self.ventana_temporal = crear_ventana_temporal(self.datos_demanda)
+            return
+
+        indice = datos_cli.get("indice", {})
+        if not {"fecha", "demanda_real", "demanda_programada"}.issubset(indice.keys()):
+            messagebox.showwarning(
+                "CSV incompatible",
+                "Los datos precargados no contienen 'fecha', 'demanda_real' y 'demanda_programada'.",
+            )
+            return
+
+        fechas, real, prog = [], [], []
+        for fila in datos_cli.get("filas", []):
+            if len(fila) < 3:
+                continue
+            f_val = fila[indice["fecha"]]
+            r_val = fila[indice["demanda_real"]]
+            p_val = fila[indice["demanda_programada"]]
+            if f_val is None or r_val is None or p_val is None:
+                continue
+            fechas.append(f_val)
+            real.append(float(r_val))
+            prog.append(float(p_val))
+
+        if fechas:
+            self.datos_demanda = {
+                "archivo": datos_cli.get("archivo", "datos_cli.csv"),
+                "fechas": fechas,
+                "demanda_real": real,
+                "demanda_programada": prog,
+            }
+            self.ventana_temporal = crear_ventana_temporal(self.datos_demanda)
 
     def _construir_interfaz(self):
         panel_ctrl = ttk.LabelFrame(self.root, text="Controles de Datos y Modelo", padding=10)
@@ -137,7 +196,7 @@ class VisualizadorDemandaGUI:
 
             fechas, real, prog = [], [], []
             for fila in filas[1:]:
-                if len(fila) < 3 or not fila[indice["fecha"]].strip():
+                if len(fila) < 3 or not fila[indice["fecha"]].strip() or not fila[indice["demanda_real"]].strip() or not fila[indice["demanda_programada"]].strip():
                     continue
                 fechas.append(converter_valor(fila[indice["fecha"]]))
                 real.append(float(fila[indice["demanda_real"]]))
@@ -258,9 +317,16 @@ class VisualizadorDemandaGUI:
         self.canvas.draw()
 
 
-def lanzar_visualizador() -> None:
+def lanzar_visualizador(
+    datos_iniciales: dict | None = None,
+    paquete_modelo_inicial: dict | None = None,
+) -> None:
     root = tk.Tk()
-    VisualizadorDemandaGUI(root)
+    VisualizadorDemandaGUI(
+        root,
+        datos_iniciales=datos_iniciales,
+        paquete_modelo_inicial=paquete_modelo_inicial,
+    )
     root.mainloop()
 
 
