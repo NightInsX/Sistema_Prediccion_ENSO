@@ -133,6 +133,12 @@ class VisualizadorDemandaGUI:
             command=self._accion_entrenar_modelo,
         ).grid(row=2, column=0, padx=5, pady=4)
 
+        ttk.Button(
+            panel_ctrl,
+            text="Información del modelo",
+            command=self._accion_mostrar_info_modelo,
+        ).grid(row=2, column=1, padx=5, pady=4)
+
         self.var_estado = tk.StringVar(
             value="Listo. Paso 1: Carga un archivo CSV con demanda real y programada."
         )
@@ -225,6 +231,54 @@ class VisualizadorDemandaGUI:
         except Exception as e:
             messagebox.showerror("Error al cargar CSV", str(e))
             self.var_estado.set(f"[ERROR] No se pudo cargar el CSV: {e}")
+
+    
+    def _accion_mostrar_info_modelo(self):
+        if self.paquete_modelo is None:
+            messagebox.showwarning(
+                "Falta modelo",
+                "Primero debes entrenar o cargar un modelo.",
+            )
+            return
+
+        paquete = self.paquete_modelo
+        lineas = [
+            "DESCRIPCIÓN DEL MODELO",
+            f"Variable: {paquete['variable']}",
+            f"Paso temporal: {paquete['paso_temporal']}",
+            f"Método: {paquete['metodo']}",
+            "",
+            "HIPERPARÁMETROS",
+        ]
+
+        for nombre, valor in paquete["hiperparametros"].items():
+            lineas.append(f"{nombre}: {valor}")
+
+        lineas.extend(["", "MÉTRICAS DEL MODELO"])
+
+        if paquete["metricas"]:
+            for nombre, valor in paquete["metricas"].items():
+                lineas.append(f"{nombre}: {valor:.2f} MW")
+        else:
+            lineas.append("Sin métricas registradas.")
+
+        ventana = tk.Toplevel(self.root)
+        ventana.title("Información del modelo")
+        ventana.geometry("600x500")
+
+        marco = ttk.Frame(ventana, padding=10)
+        marco.pack(fill="both", expand=True)
+
+        texto = tk.Text(marco, wrap="word")
+        barra = ttk.Scrollbar(marco, command=texto.yview)
+        texto.configure(yscrollcommand=barra.set)
+
+        barra.pack(side="right", fill="y")
+        texto.pack(side="left", fill="both", expand=True)
+
+        texto.insert("1.0", "\n".join(lineas))
+        texto.configure(state="disabled")
+
 
     def _accion_entrenar_modelo(self):
         if self.datos_demanda is None:

@@ -110,6 +110,7 @@ def crear_ventana_temporal(datos_demanda: dict) -> dict:
 
     ventana = {
         "pasos": pasos,
+        "demanda_real": datos_demanda.get("demanda_real"),
         "inicio": inicio,
         "fin": fin,
         "total_pasos": len(pasos),
