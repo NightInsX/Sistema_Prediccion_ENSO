@@ -111,3 +111,60 @@ def test_prediccion_utiliza_retardos_de_demanda_real():
             [20, 30, 40],
         ],
     )
+
+
+def test_columnas_distintas_para_entrada_y_salida():
+    X_train, X_test, y_train, y_test = preparar_datos(
+        [1, 2, 3, 4, 5, 6, 7, 8],
+        serie_salida=[10, 20, 30, 40, 50, 60, 70, 80],
+    )
+
+    assert X_train.tolist() == [
+        [1, 2, 3],
+        [2, 3, 4],
+        [3, 4, 5],
+        [4, 5, 6],
+    ]
+    assert y_train.tolist() == [40, 50, 60, 70]
+    assert X_test.tolist() == [[5, 6, 7]]
+    assert y_test.tolist() == [80]
+
+
+def test_preprocesado_ordena_y_descarta_filas_incompletas(tmp_path):
+    from src.entrada_datos import (
+        leer_csv_para_modelo,
+        preprocesar_datos_modelo,
+    )
+
+    ruta = tmp_path / "ejemplo.csv"
+    ruta.write_text(
+        "fecha,entrada,salida\n"
+        "2026-12-20 04:00:00,4,40\n"
+        "2026-12-20 02:00:00,2,20\n"
+        "2026-12-20 01:00:00,1,10\n"
+        "2026-12-20 03:00:00,3,30\n"
+        "2026-12-20 05:00:00,5,50\n"
+        "2026-12-20 06:00:00,,60\n",
+        encoding="utf-8",
+    )
+
+    datos = leer_csv_para_modelo(ruta)
+    limpios = preprocesar_datos_modelo(
+        datos,
+        {"fecha": "fecha", "entrada": "entrada", "salida": "salida"},
+    )
+
+    assert limpios["entrada"] == [1, 2, 3, 4, 5]
+    assert limpios["salida"] == [10, 20, 30, 40, 50]
+    assert limpios["fechas"] == sorted(limpios["fechas"])
+    assert limpios["descartadas"] == 1
+
+
+def test_csv_rechaza_columnas_repetidas(tmp_path):
+    from src.entrada_datos import leer_csv_para_modelo
+
+    ruta = tmp_path / "repetidas.csv"
+    ruta.write_text("fecha,valor,valor\n2026-12-20,1,2\n")
+
+    with pytest.raises(ValueError, match="repetidos"):
+        leer_csv_para_modelo(ruta)
