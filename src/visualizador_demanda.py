@@ -9,7 +9,11 @@ import matplotlib.dates as mdates
 from matplotlib.figure import Figure
 
 from cargador_modelos import _leer_archivo_modelo
-from entrada_datos import converter_valor
+from entrada_datos import (
+    converter_valor,
+    leer_csv_para_modelo,
+    preprocesar_datos_modelo,
+)
 from gestor_demanda import crear_ventana_temporal, generar_demanda_prevista
 from entrenamiento import preparar_datos, entrenar_modelo, evaluar_modelo
 
@@ -45,6 +49,7 @@ class VisualizadorDemandaGUI:
         self.root.geometry("1200x780")
 
         self.datos_demanda = None
+        self.datos_csv_modelo = None
         self.ventana_temporal = None
         self.paquete_modelo = paquete_modelo_inicial
         self.demanda_prevista = None
@@ -186,6 +191,68 @@ class VisualizadorDemandaGUI:
         self.canvas.get_tk_widget().pack(fill="both", expand=True, padx=10, pady=6)
         self._actualizar_graficas()
 
+    def _seleccionar_columnas(self, encabezado):
+        ventana = tk.Toplevel(self.root)
+        ventana.title("Seleccionar columnas del modelo")
+        ventana.transient(self.root)
+        ventana.grab_set()
+
+        seleccion = {}
+        resultado = []
+
+        opciones = [
+            ("fecha", "Columna temporal:", "fecha"),
+            ("entrada", "Variable de entrada:", "demanda_real"),
+            ("salida", "Variable que se quiere predecir:", "demanda_real"),
+        ]
+
+        for fila, (clave, etiqueta, defecto) in enumerate(opciones):
+            ttk.Label(
+                ventana, text=etiqueta
+            ).grid(row=fila, column=0, padx=10, pady=8)
+
+            variable = tk.StringVar(
+                value=defecto if defecto in encabezado else encabezado[0]
+            )
+            seleccion[clave] = variable
+
+            ttk.Combobox(
+                ventana,
+                textvariable=variable,
+                values=encabezado,
+                state="readonly",
+            ).grid(row=fila, column=1, padx=10, pady=8)
+
+        def confirmar():
+            fecha = seleccion["fecha"].get()
+            entrada = seleccion["entrada"].get()
+            salida = seleccion["salida"].get()
+
+            if fecha in (entrada, salida):
+                messagebox.showwarning(
+                    "Selección incorrecta",
+                    "La columna temporal debe ser distinta de las variables.",
+                    parent=ventana,
+                )
+                return
+
+            resultado.append({
+                "fecha": fecha,
+                "entrada": entrada,
+                "salida": salida,
+            })
+            ventana.destroy()
+
+        ttk.Button(
+            ventana,
+            text="Confirmar selección",
+            command=confirmar,
+        ).grid(row=3, column=0, columnspan=2, pady=10)
+
+        self.root.wait_window(ventana)
+
+        return resultado[0] if resultado else None
+
     def _accion_cargar_csv(self):
         ruta = filedialog.askopenfilename(
             title="Seleccionar CSV de demanda",
@@ -196,6 +263,7 @@ class VisualizadorDemandaGUI:
             return
 
         try:
+            datos_csv_modelo = leer_csv_para_modelo(ruta)
             with open(ruta, "r", encoding="utf-8-sig") as f:
                 filas = list(csv.reader(f))
 
@@ -213,6 +281,8 @@ class VisualizadorDemandaGUI:
                 fechas.append(converter_valor(fila[indice["fecha"]]))
                 real.append(float(fila[indice["demanda_real"]]))
                 prog.append(float(fila[indice["demanda_programada"]]))
+            
+            self.datos_csv_modelo = datos_csv_modelo
 
             self.datos_demanda = {
                 "archivo": os.path.basename(ruta),
@@ -289,8 +359,38 @@ class VisualizadorDemandaGUI:
             return
 
         try:
+            datos_csv = self.datos_csv_modelo
+
+            if datos_csv is None:
+                datos_csv = {
+                    "encabezado": [
+                        "fecha", "demanda_real", "demanda_programada"
+                    ],
+                    "indice": {
+                        "fecha": 0,
+                        "demanda_real": 1,
+                        "demanda_programada": 2,
+                    },
+                    "filas": list(zip(
+                        self.datos_demanda["fechas"],
+                        self.datos_demanda["demanda_real"],
+                        self.datos_demanda["demanda_programada"],
+                    )),
+                }
+
+            columnas = self._seleccionar_columnas(
+                datos_csv["encabezado"]
+            )
+            if columnas is None:
+                return
+
+            datos_limpios = preprocesar_datos_modelo(
+                datos_csv, columnas
+            )
+
             X_train, X_test, y_train, y_test = preparar_datos(
-                self.datos_demanda["demanda_real"]
+                datos_limpios["entrada"],
+                serie_salida=datos_limpios["salida"],
             )
 
             modelo = entrenar_modelo(X_train, y_train)
@@ -298,14 +398,20 @@ class VisualizadorDemandaGUI:
 
             self.paquete_modelo = {
                 "modelo": modelo,
-                "paso_temporal": self.ventana_temporal["resolucion"],
-                "variable": "demanda_real",
+                "paso_temporal": str(
+                    datos_limpios["fechas"][1]
+                    - datos_limpios["fechas"][0]
+                ),
+                "variable": columnas["salida"],
+                "columna_entrada": columnas["entrada"],
+                "columna_fecha": columnas["fecha"],
                 "metodo": type(modelo).__name__,
                 "hiperparametros": modelo.get_params(),
                 "metricas": metricas,
             }
 
             self.datos_test = (X_test, y_test)
+            self.datos_modelo = datos_limpios
             self.demanda_prevista = None
             self._actualizar_graficas()
 

@@ -1,6 +1,7 @@
 from csv import reader
 from datetime import datetime
 import os
+from math import isfinite
 
 FORMATOS_DATA = [
     "%Y-%m-%d",
@@ -98,6 +99,96 @@ def cargar_datos_cli() -> dict | None:
         print("Erro: ficheiro non atopado ou inválido")
         return None
 
+def leer_csv_para_modelo(ruta):
+    """Lee un CSV y comprueba su estructura antes de seleccionar columnas."""
+    with open(ruta, "r", encoding="utf-8-sig", newline="") as archivo:
+        contenido = list(reader(archivo))
+
+    if not contenido:
+        raise ValueError("El archivo CSV está vacío.")
+
+    encabezado = [nombre.strip() for nombre in contenido[0]]
+
+    if not encabezado or any(nombre == "" for nombre in encabezado):
+        raise ValueError("Todas las columnas deben tener un nombre.")
+
+    if len(encabezado) != len(set(encabezado)):
+        raise ValueError("El CSV contiene nombres de columna repetidos.")
+
+    filas = []
+
+    for numero, fila in enumerate(contenido[1:], start=2):
+        if not fila or all(valor.strip() == "" for valor in fila):
+            continue
+
+        if len(fila) != len(encabezado):
+            raise ValueError(
+                f"La fila {numero} no tiene el número esperado de columnas."
+            )
+
+        filas.append([converter_valor(valor) for valor in fila])
+
+    if not filas:
+        raise ValueError("El CSV no contiene filas de datos.")
+
+    return {
+        "archivo": os.path.basename(ruta),
+        "encabezado": encabezado,
+        "indice": {
+            nombre: posicion
+            for posicion, nombre in enumerate(encabezado)
+        },
+        "filas": filas,
+    }
+
+def preprocesar_datos_modelo(datos, columnas):
+    """Limpia las columnas seleccionadas y conserva su correspondencia."""
+    indice = datos["indice"]
+    registros = []
+    descartadas = 0
+
+    for fila in datos["filas"]:
+        fecha = fila[indice[columnas["fecha"]]]
+        entrada = fila[indice[columnas["entrada"]]]
+        salida = fila[indice[columnas["salida"]]]
+
+        if fecha is None or entrada is None or salida is None:
+            descartadas += 1
+            continue
+
+        if not isinstance(fecha, datetime):
+            raise ValueError("La columna temporal contiene fechas no válidas.")
+
+        try:
+            entrada = float(entrada)
+            salida = float(salida)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                "Las variables seleccionadas deben ser numéricas."
+            ) from error
+
+        if not isfinite(entrada) or not isfinite(salida):
+            raise ValueError("Las variables contienen valores infinitos o NaN.")
+
+        registros.append((fecha, entrada, salida))
+
+    registros.sort(key=lambda registro: registro[0])
+
+    if len(registros) < 5:
+        raise ValueError(
+            "Se necesitan al menos cinco filas válidas para entrenar y evaluar."
+        )
+
+    for posicion in range(1, len(registros)):
+        if registros[posicion][0] == registros[posicion - 1][0]:
+            raise ValueError("Hay fechas repetidas en los datos seleccionados.")
+
+    return {
+        "fechas": [registro[0] for registro in registros],
+        "entrada": [registro[1] for registro in registros],
+        "salida": [registro[2] for registro in registros],
+        "descartadas": descartadas,
+    }
 
 if __name__ == "__main__":
     cargar_datos_cli()

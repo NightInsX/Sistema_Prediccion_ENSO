@@ -35,12 +35,27 @@ def entrenar_modelo(X_entrenamiento, y_entrenamiento):
     return modelo
 
 
-def preparar_datos(serie, retardos=3, proporcion_entrenamiento=0.8):
+def preparar_datos(
+    serie,
+    retardos=3,
+    proporcion_entrenamiento=0.8,
+    serie_salida=None,):
     """Prepara entradas temporales y separa entrenamiento y test."""
     valores = np.asarray(serie, dtype=float)
 
     if valores.ndim != 1 or not np.isfinite(valores).all():
         raise ValueError("La serie debe contener valores numéricos finitos.")
+    
+    if serie_salida is None:
+        objetivos = valores
+    else:
+        objetivos = np.asarray(serie_salida, dtype=float)
+
+    if objetivos.ndim != 1 or len(objetivos) != len(valores):
+        raise ValueError("Entrada y salida deben tener la misma longitud.")
+
+    if not np.isfinite(objetivos).all():
+        raise ValueError("La salida contiene valores no válidos.")
 
     if not isinstance(retardos, int) or retardos < 1:
         raise ValueError("El número de retardos debe ser un entero positivo.")
@@ -56,7 +71,7 @@ def preparar_datos(serie, retardos=3, proporcion_entrenamiento=0.8):
 
     for posicion in range(retardos, len(valores)):
         entradas.append(valores[posicion - retardos:posicion])
-        salidas.append(valores[posicion])
+        salidas.append(objetivos[posicion])
 
     entradas = np.asarray(entradas)
     salidas = np.asarray(salidas)
