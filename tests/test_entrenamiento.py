@@ -168,3 +168,43 @@ def test_csv_rechaza_columnas_repetidas(tmp_path):
 
     with pytest.raises(ValueError, match="repetidos"):
         leer_csv_para_modelo(ruta)
+
+
+def test_prediccion_utiliza_columna_programada_seleccionada():
+    from datetime import datetime, timedelta
+    from src.gestor_demanda import (
+        crear_ventana_temporal,
+        generar_demanda_prevista,
+    )
+
+    class ModeloDePrueba:
+        n_features_in_ = 3
+
+        def predict(self, entradas):
+            self.entradas_recibidas = entradas.copy()
+            return np.zeros(len(entradas))
+
+    modelo = ModeloDePrueba()
+
+    ventana = crear_ventana_temporal({
+        "fechas": [
+            datetime(2026, 12, 20) + timedelta(hours=i)
+            for i in range(5)
+        ],
+        "demanda_real": [100, 200, 300, 400, 500],
+        "demanda_programada": [10, 20, 30, 40, 50],
+    })
+
+    generar_demanda_prevista(
+        ventana,
+        {
+            "modelo": modelo,
+            "metodo": "ModeloDePrueba",
+            "columna_entrada": "demanda_programada",
+        },
+    )
+
+    np.testing.assert_array_equal(
+        modelo.entradas_recibidas[-2:],
+        [[10, 20, 30], [20, 30, 40]],
+    )
