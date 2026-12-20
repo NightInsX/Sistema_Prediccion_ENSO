@@ -144,6 +144,12 @@ class VisualizadorDemandaGUI:
             command=self._accion_mostrar_info_modelo,
         ).grid(row=2, column=1, padx=5, pady=4)
 
+        ttk.Button(
+            panel_ctrl,
+            text="Ver evaluación gráfica",
+            command=self._accion_graficar_evaluacion,
+        ).grid(row=2, column=2, padx=5, pady=4)
+
         self.var_estado = tk.StringVar(
             value="Listo. Paso 1: Carga un archivo CSV con demanda real y programada."
         )
@@ -302,7 +308,68 @@ class VisualizadorDemandaGUI:
             messagebox.showerror("Error al cargar CSV", str(e))
             self.var_estado.set(f"[ERROR] No se pudo cargar el CSV: {e}")
 
-    
+    def _accion_graficar_evaluacion(self):
+        if (
+            self.paquete_modelo is None
+            or not hasattr(self, "modelo_evaluado")
+            or self.paquete_modelo["modelo"] is not self.modelo_evaluado
+        ):
+            messagebox.showwarning(
+                "Falta evaluación",
+                "Primero debes entrenar y evaluar un modelo.",
+            )
+            return
+
+        try:
+            X_test, reales = self.datos_test
+            predicciones = self.modelo_evaluado.predict(X_test)
+            fechas = self.datos_modelo["fechas"][-len(reales):]
+
+            ventana = tk.Toplevel(self.root)
+            ventana.title("Predicciones y observaciones de test")
+
+            figura = Figure(figsize=(8, 5), dpi=100)
+            eje = figura.add_subplot(111)
+
+            eje.plot(
+                fechas,
+                predicciones,
+                marker="o",
+                label="Predicción",
+            )
+            eje.scatter(
+                fechas,
+                reales,
+                color="orange",
+                label="Observación",
+                zorder=3,
+            )
+
+            eje.set_title("Evaluación sobre el conjunto de test")
+            eje.set_xlabel("Fecha")
+            eje.set_ylabel(self.paquete_modelo["variable"])
+            eje.xaxis.set_major_formatter(
+                mdates.DateFormatter("%d/%m %H:%M")
+            )
+            if len(fechas) == 1:
+                eje.set_xticks(fechas)
+                eje.set_xlim(
+                    mdates.date2num(fechas[0]) - 1 / 24,
+                    mdates.date2num(fechas[0]) + 1 / 24,
+                )
+            eje.legend()
+            eje.grid(True, alpha=0.3)
+            figura.autofmt_xdate()
+            figura.tight_layout()
+
+            canvas = FigureCanvasTkAgg(figura, master=ventana)
+            canvas.get_tk_widget().pack(fill="both", expand=True)
+            canvas.draw()
+            ventana.canvas = canvas
+
+        except Exception as error:
+            messagebox.showerror("Error al representar el test", str(error))    
+
     def _accion_mostrar_info_modelo(self):
         if self.paquete_modelo is None:
             messagebox.showwarning(
@@ -411,6 +478,7 @@ class VisualizadorDemandaGUI:
             }
 
             self.datos_test = (X_test, y_test)
+            self.modelo_evaluado = modelo
             self.datos_modelo = datos_limpios
             self.demanda_prevista = None
             self._actualizar_graficas()
