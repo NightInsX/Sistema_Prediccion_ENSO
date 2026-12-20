@@ -11,7 +11,7 @@ from matplotlib.figure import Figure
 from cargador_modelos import _leer_archivo_modelo
 from entrada_datos import converter_valor
 from gestor_demanda import crear_ventana_temporal, generar_demanda_prevista
-
+from entrenamiento import preparar_datos, entrenar_modelo
 
 def agregar_por_granularidad(fechas: list, valores: list[float], granularidad: str):
     """Agrupa las series temporales según la granularidad elegida para el eje X."""
@@ -127,6 +127,12 @@ class VisualizadorDemandaGUI:
             command=self._accion_predecir_y_graficar,
         ).grid(row=0, column=2, padx=5, pady=4)
 
+        ttk.Button(
+            panel_ctrl,
+            text="Entrenar nuevo modelo",
+            command=self._accion_entrenar_modelo,
+        ).grid(row=2, column=0, padx=5, pady=4)
+
         self.var_estado = tk.StringVar(
             value="Listo. Paso 1: Carga un archivo CSV con demanda real y programada."
         )
@@ -219,6 +225,45 @@ class VisualizadorDemandaGUI:
         except Exception as e:
             messagebox.showerror("Error al cargar CSV", str(e))
             self.var_estado.set(f"[ERROR] No se pudo cargar el CSV: {e}")
+
+    def _accion_entrenar_modelo(self):
+        if self.datos_demanda is None:
+            messagebox.showwarning(
+                "Faltan datos",
+                "Primero debes cargar un CSV de demanda.",
+            )
+            return
+
+        try:
+            X_train, X_test, y_train, y_test = preparar_datos(
+                self.datos_demanda["demanda_real"]
+            )
+
+            modelo = entrenar_modelo(X_train, y_train)
+
+            self.paquete_modelo = {
+                "modelo": modelo,
+                "paso_temporal": self.ventana_temporal["resolucion"],
+                "variable": "demanda_real",
+                "metodo": type(modelo).__name__,
+                "hiperparametros": modelo.get_params(),
+                "metricas": {},
+            }
+
+            self.datos_test = (X_test, y_test)
+            self.demanda_prevista = None
+            self._actualizar_graficas()
+
+            self.var_estado.set("[OK] Modelo entrenado correctamente.")
+            messagebox.showinfo(
+                "Entrenamiento completado",
+                f"Modelo entrenado con {len(X_train)} muestras.\n"
+                f"Se han reservado {len(X_test)} muestras para evaluación.",
+            )
+
+        except Exception as error:
+            self.var_estado.set("[ERROR] No se pudo entrenar el modelo.")
+            messagebox.showerror("Error de entrenamiento", str(error))   
 
     def _accion_cargar_modelo(self):
         ruta = filedialog.askopenfilename(
