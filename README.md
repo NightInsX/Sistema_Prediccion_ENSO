@@ -157,3 +157,28 @@ El archivo `.github/workflows/ci.yml` automatiza la validación en cada `push` y
 4. Ejecuta `pytest -v` y bloquea la integración si alguna prueba falla.
 
 ![Ejecución correcta en GitHub Actions](docs/capturas/actions.png)
+
+
+## Entrenamiento y evaluación desde la interfaz
+
+1. Ejecutar `python src/visualizador_demanda.py`.
+2. Cargar un CSV con las columnas `fecha`, `demanda_real` y `demanda_programada`, ordenado cronológicamente.
+3. Pulsar «Entrenar nuevo modelo».
+
+El modelo utiliza los tres valores anteriores de demanda real para predecir el siguiente. Las muestras se separan en orden temporal: aproximadamente un 80 % para entrenamiento y el resto para test.
+
+Se muestran MAE y RMSE, calculados exclusivamente sobre el conjunto de test y expresados en MW. La interfaz avisa si faltan datos o se produce un error.
+
+El CSV de ejemplo de cinco registros permite comprobar el funcionamiento, pero solo genera una muestra de entrenamiento y una de test; no permite valorar de forma fiable la calidad predictiva.
+
+### Pruebas
+
+Ejecutar desde la raíz del proyecto:
+
+```bash
+python -m pytest -v
+```
+
+Se han añadido seis pruebas de preparación temporal, validación de entradas, evaluación y conservación de los datos originales. La suite completa contiene doce pruebas.
+
+Se fija `scikit-learn==1.9.0` para mantener la compatibilidad con el modelo de ejemplo guardado en el repositorio.
