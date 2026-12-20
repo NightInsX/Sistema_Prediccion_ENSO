@@ -11,7 +11,7 @@ from matplotlib.figure import Figure
 from cargador_modelos import _leer_archivo_modelo
 from entrada_datos import converter_valor
 from gestor_demanda import crear_ventana_temporal, generar_demanda_prevista
-from entrenamiento import preparar_datos, entrenar_modelo
+from entrenamiento import preparar_datos, entrenar_modelo, evaluar_modelo
 
 def agregar_por_granularidad(fechas: list, valores: list[float], granularidad: str):
     """Agrupa las series temporales según la granularidad elegida para el eje X."""
@@ -240,6 +240,7 @@ class VisualizadorDemandaGUI:
             )
 
             modelo = entrenar_modelo(X_train, y_train)
+            metricas = evaluar_modelo(modelo, X_test, y_test)
 
             self.paquete_modelo = {
                 "modelo": modelo,
@@ -247,7 +248,7 @@ class VisualizadorDemandaGUI:
                 "variable": "demanda_real",
                 "metodo": type(modelo).__name__,
                 "hiperparametros": modelo.get_params(),
-                "metricas": {},
+                "metricas": metricas,
             }
 
             self.datos_test = (X_test, y_test)
@@ -256,9 +257,11 @@ class VisualizadorDemandaGUI:
 
             self.var_estado.set("[OK] Modelo entrenado correctamente.")
             messagebox.showinfo(
-                "Entrenamiento completado",
+                "Entrenamiento y evaluación completados",
                 f"Modelo entrenado con {len(X_train)} muestras.\n"
-                f"Se han reservado {len(X_test)} muestras para evaluación.",
+                f"Evaluado con {len(X_test)} muestras de test.\n\n"
+                f"MAE: {metricas['MAE']:.2f} MW\n"
+                f"RMSE: {metricas['RMSE']:.2f} MW",
             )
 
         except Exception as error:

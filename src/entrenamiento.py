@@ -73,3 +73,32 @@ def preparar_datos(serie, retardos=3, proporcion_entrenamiento=0.8):
         salidas[corte:],
     )
 
+
+def evaluar_modelo(modelo, X_test, y_test):
+    """Calcula los errores usando exclusivamente el conjunto de test."""
+    entradas = np.asarray(X_test, dtype=float)
+    reales = np.asarray(y_test, dtype=float)
+
+    if entradas.ndim != 2 or reales.ndim != 1:
+        raise ValueError("El formato de los datos de test es incorrecto.")
+
+    if len(reales) == 0 or len(entradas) != len(reales):
+        raise ValueError("El test debe contener entradas y salidas emparejadas.")
+
+    if not np.isfinite(entradas).all() or not np.isfinite(reales).all():
+        raise ValueError("Los datos de test contienen valores no válidos.")
+
+    predicciones = np.asarray(modelo.predict(entradas), dtype=float)
+
+    if predicciones.shape != reales.shape:
+        raise ValueError("Las predicciones no tienen el tamaño esperado.")
+
+    if not np.isfinite(predicciones).all():
+        raise ValueError("El modelo ha generado predicciones no válidas.")
+
+    errores = reales - predicciones
+
+    return {
+        "MAE": float(np.mean(np.abs(errores))),
+        "RMSE": float(np.sqrt(np.mean(errores ** 2))),
+    }
