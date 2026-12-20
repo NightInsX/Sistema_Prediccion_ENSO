@@ -92,3 +92,11 @@ observaciones del conjunto de test, utilizando las columnas elegidas.
 El archivo demanda_prueba.csv contiene datos sintéticos y se utiliza
 para comprobar el funcionamiento de la gráfica, no la precisión real
 del sistema.
+
+### Resultado final de la ampliación
+
+La suite completa supera 17 pruebas en local. El último commit
+de la pull request también supera GitHub Actions.
+
+Se verifica que las predicciones utilizan los retardos de la
+columna de entrada seleccionada, incluida demanda_programada.
