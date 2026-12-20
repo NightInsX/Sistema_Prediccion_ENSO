@@ -33,3 +33,43 @@ def entrenar_modelo(X_entrenamiento, y_entrenamiento):
     modelo.fit(entradas, salidas)
 
     return modelo
+
+
+def preparar_datos(serie, retardos=3, proporcion_entrenamiento=0.8):
+    """Prepara entradas temporales y separa entrenamiento y test."""
+    valores = np.asarray(serie, dtype=float)
+
+    if valores.ndim != 1 or not np.isfinite(valores).all():
+        raise ValueError("La serie debe contener valores numéricos finitos.")
+
+    if not isinstance(retardos, int) or retardos < 1:
+        raise ValueError("El número de retardos debe ser un entero positivo.")
+
+    if not 0 < proporcion_entrenamiento < 1:
+        raise ValueError("La proporción de entrenamiento debe estar entre 0 y 1.")
+
+    if len(valores) < retardos + 2:
+        raise ValueError("Faltan datos para crear entrenamiento y test.")
+
+    entradas = []
+    salidas = []
+
+    for posicion in range(retardos, len(valores)):
+        entradas.append(valores[posicion - retardos:posicion])
+        salidas.append(valores[posicion])
+
+    entradas = np.asarray(entradas)
+    salidas = np.asarray(salidas)
+
+    corte = int(len(entradas) * proporcion_entrenamiento)
+
+    if corte == 0 or corte == len(entradas):
+        raise ValueError("La separación debe dejar datos en ambos conjuntos.")
+
+    return (
+        entradas[:corte],
+        entradas[corte:],
+        salidas[:corte],
+        salidas[corte:],
+    )
+
