@@ -18,5 +18,55 @@
 ## 3. Integración Continua con GitHub Actions (#44, #45, #47)
 - **Archivo:** `.github/workflows/ci.yml`
 - **Disparadores:** Eventos `push` y `pull_request` sobre `main`.
-- **Ejecución:** Instala dependencias desde `requirements.txt` en `ubuntu-latest` y ejecuta `pytest -v` sobre `tests/`.
+- **Ejecución:** Instala dependencias desde `requirements.txt` en `ubuntu-latest` y ejecuta `python -m pytest -v` sobre `tests/`.
 - **Correcciones aplicadas (#46):** Encapsulación de `entrada_datos.py` en funciones importables y validación de columnas requeridas antes de graficar.
+
+## 4. Ampliación: entrenamiento y evaluación (historia #4)
+
+Se incorpora entrenamiento desde la interfaz con RandomForestRegressor.
+Las entradas utilizan tres valores anteriores de demanda real.
+Las muestras se separan cronológicamente: aproximadamente el 80 %
+para entrenamiento y el resto para test.
+
+La evaluación calcula MAE y RMSE exclusivamente sobre test.
+
+### Pruebas automáticas añadidas
+
+| Prueba | Comprobación | Resultado |
+|---|---|---|
+| Separación temporal | Ventanas y salidas esperadas, conservando el orden | PASS |
+| Muestras desemparejadas | Rechazo de entradas y salidas de distinta longitud | PASS |
+| Valores no finitos | Rechazo de NaN en entrenamiento | PASS |
+| Serie insuficiente | Rechazo de series demasiado cortas | PASS |
+| Evaluación | MAE y RMSE conocidos, sin llamar a fit | PASS |
+| Conservación de datos | Entrenar no modifica los arrays originales | PASS |
+| Retardos de demanda real | El modelo recibe los valores anteriores de demanda real como entradas | PASS |
+
+Resultado local: 13 pruebas superadas.
+Comando: `.venv/bin/python -m pytest -v`.
+GitHub Actions también finalizó correctamente.
+
+### Comprobaciones manuales realizadas
+
+- Entrenar sin CSV muestra un aviso.
+- Entrenar con el CSV de ejemplo muestra éxito y número de muestras.
+- La evaluación muestra MAE y RMSE: 439,80 MW en ambos casos.
+- Solicitar información sin modelo muestra un aviso.
+- Con un modelo entrenado, se muestran variable, paso temporal,
+  método, hiperparámetros y métricas.
+- Se comprobó la generación de gráficas con el modelo recién entrenado.
+
+El CSV de cinco registros produce una muestra de entrenamiento
+y una de test. Permite comprobar el funcionamiento, pero no evaluar
+de forma fiable la calidad predictiva.
+
+### Fallos detectados y correcciones
+
+| Fallo | Corrección | Verificación |
+|---|---|---|
+| Modelo de ejemplo incompatible con scikit-learn 1.10.0 | Fijar scikit-learn==1.9.0 | Las dos pruebas de carga afectadas pasan |
+| CI no encontraba el módulo src | Ejecutar python -m pytest -v | GitHub Actions pasa |
+| La ventana temporal no incluía la demanda real para predecir | Incorporar demanda_real al diccionario de la ventana | Suite completa: 13 pruebas superadas |
+
+La prueba test_prediccion_utiliza_retardos_de_demanda_real verifica
+las entradas recibidas por el modelo y confirma el uso de retardos.

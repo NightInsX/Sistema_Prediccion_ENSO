@@ -69,3 +69,45 @@ def test_entrenamiento_no_modifica_datos():
     np.testing.assert_array_equal(entradas, copia_entradas)
     np.testing.assert_array_equal(salidas, copia_salidas)
     assert np.isfinite(modelo.predict([[4, 5]])).all()
+
+
+def test_prediccion_utiliza_retardos_de_demanda_real():
+    from datetime import datetime, timedelta
+    from src.gestor_demanda import (
+        crear_ventana_temporal,
+        generar_demanda_prevista,
+    )
+
+    class ModeloDePrueba:
+        n_features_in_ = 3
+
+        def predict(self, entradas):
+            self.entradas_recibidas = entradas.copy()
+            return np.zeros(len(entradas))
+
+    modelo = ModeloDePrueba()
+    fechas = [
+        datetime(2026, 12, 20) + timedelta(hours=i)
+        for i in range(5)
+    ]
+
+    ventana = crear_ventana_temporal({
+        "fechas": fechas,
+        "demanda_real": [10, 20, 30, 40, 50],
+    })
+
+    generar_demanda_prevista(
+        ventana,
+        {"modelo": modelo, "metodo": "ModeloDePrueba"},
+    )
+
+    np.testing.assert_array_equal(
+        modelo.entradas_recibidas,
+        [
+            [10, 10, 10],
+            [10, 10, 10],
+            [10, 10, 20],
+            [10, 20, 30],
+            [20, 30, 40],
+        ],
+    )
