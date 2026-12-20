@@ -182,3 +182,23 @@ python -m pytest -v
 Se han añadido seis pruebas de preparación temporal, validación de entradas, evaluación y conservación de los datos originales. La suite completa contiene doce pruebas.
 
 Se fija `scikit-learn==1.9.0` para mantener la compatibilidad con el modelo de ejemplo guardado en el repositorio.
+
+### Información del modelo
+
+El botón «Información del modelo» abre una ventana con la variable
+observada, el paso temporal, el método predictivo, sus hiperparámetros
+y las métricas registradas. Si no hay modelo, se muestra un aviso.
+
+La predicción utiliza los valores anteriores de demanda real cuando
+están disponibles en la ventana temporal.
+
+### Verificación del incremento
+
+La suite completa pasó las 12 pruebas en local. GitHub Actions también
+finalizó correctamente tras los últimos cambios.
+
+Durante la verificación se corrigieron dos problemas:
+- Incompatibilidad del modelo guardado con scikit-learn 1.10.0:
+  se fijó la versión 1.9.0.
+- Error de importación de src en CI:
+  se cambió la ejecución a python -m pytest -v.
