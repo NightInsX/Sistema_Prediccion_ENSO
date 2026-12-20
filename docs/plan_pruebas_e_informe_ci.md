@@ -70,3 +70,25 @@ de forma fiable la calidad predictiva.
 
 La prueba test_prediccion_utiliza_retardos_de_demanda_real verifica
 las entradas recibidas por el modelo y confirma el uso de retardos.
+
+## Ampliación: selección de columnas y gráfica de evaluación
+
+Se permite seleccionar las columnas temporal, de entrada y de salida.
+El preprocesado elimina filas incompletas de las columnas seleccionadas,
+ordena por fecha y rechaza fechas repetidas o valores no válidos.
+
+La opción «Ver evaluación gráfica» compara las predicciones y
+observaciones del conjunto de test, utilizando las columnas elegidas.
+
+### Verificación
+
+- Suite local: 16 pruebas superadas.
+- Se comprueban columnas de entrada y salida distintas, ordenación,
+  eliminación de filas incompletas y rechazo de encabezados repetidos.
+- Prueba manual con datos/demanda_prueba.csv: aparecen tres predicciones
+  y tres observaciones a las 12:00, 13:00 y 14:00 del 20/12/2026.
+- Se corrigió la presentación del eje temporal cuando solo hay un punto.
+
+El archivo demanda_prueba.csv contiene datos sintéticos y se utiliza
+para comprobar el funcionamiento de la gráfica, no la precisión real
+del sistema.
