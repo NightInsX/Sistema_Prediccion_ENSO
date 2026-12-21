@@ -395,7 +395,8 @@ class VisualizadorDemandaGUI:
 
         if paquete["metricas"]:
             for nombre, valor in paquete["metricas"].items():
-                lineas.append(f"{nombre}: {valor:.2f} MW")
+                unidad = "%" if nombre == "MAPE" else "MW"
+                lineas.append(f"{nombre}: {valor:.2f} {unidad}")
         else:
             lineas.append("Sin métricas registradas.")
 

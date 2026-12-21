@@ -100,3 +100,22 @@ de la pull request también supera GitHub Actions.
 
 Se verifica que las predicciones utilizan los retardos de la
 columna de entrada seleccionada, incluida demanda_programada.
+
+
+## Verificación final del flujo de dos modelos — 21/12/2026
+
+Se utilizó demanda_validacion_cli.csv, con 168 registros horarios
+sintéticos: 144 filas para entrenamiento y 24 para test.
+
+Comprobaciones manuales superadas:
+- Entrenamiento y guardado de regresión lineal y Random Forest.
+- Recuperación de ambos modelos desde sus archivos .joblib.
+- Generación de predicciones y visualización de las cuatro gráficas.
+- Cambio de granularidad de la comparativa a diaria.
+- Consulta de información, hiperparámetros y métricas.
+- Corrección de la unidad de MAPE a %, manteniendo MAE y RMSE en MW.
+
+Random Forest en test: MAE 347,36 MW, RMSE 396,73 MW y MAPE 1,23 %.
+Los datos sintéticos verifican el funcionamiento, no la precisión real.
+
+Suite automática tras la corrección: 17 passed in 1.59s.
