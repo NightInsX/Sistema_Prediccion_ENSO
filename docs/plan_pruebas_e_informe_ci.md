@@ -119,3 +119,16 @@ Random Forest en test: MAE 347,36 MW, RMSE 396,73 MW y MAPE 1,23 %.
 Los datos sintéticos verifican el funcionamiento, no la precisión real.
 
 Suite automática tras la corrección: 17 passed in 1.59s.
+
+## Automatización del guardado y recuperación de ambos modelos — 21/12/2026
+
+Se añade `tests/test_creador_modelos.py` con cuatro casos:
+
+- Regresión lineal: creación del archivo `.joblib`, carga mediante el cargador del sistema y conservación exacta de las predicciones y metadatos comprobados.
+- Random Forest: las mismas comprobaciones de persistencia y recuperación.
+- Selección del modelo cuyo RMSE de test sea el menor de los dos.
+- Rechazo de un conjunto de entrenamiento insuficiente sin generar archivos de modelos.
+
+Las pruebas usan directorios temporales de Pytest y no sobrescriben los modelos de `src/modelos/`.
+
+Resultado local: **21 passed in 34.30s**, ejecutando `.venv/bin/python -m pytest -v`. La ejecución de CI de esta ampliación queda pendiente de publicar los cambios.
