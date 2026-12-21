@@ -1,6 +1,8 @@
 from cargador_modelos import cargar_modelo_cli, mostrar_info_modelo
 from entrada_datos import cargar_datos_cli
-
+from preprocesado import preprocesar_cli, separar_cli
+from creador_modelos import crear_modelos_cli
+from sklearn.linear_model import LinearRegression
 
 def mostrar_estado(datos: dict | None, paquete_modelo: dict | None) -> None:
     """Muestra en la cabecera del menú qué recursos están cargados en memoria."""
@@ -26,6 +28,8 @@ def mostrar_estado(datos: dict | None, paquete_modelo: dict | None) -> None:
 def menu_principal() -> None:
     datos_actuales = None
     paquete_modelo = None
+    preprocesado = False
+    separacion = None
 
     while True:
         mostrar_estado(datos_actuales, paquete_modelo)
@@ -33,6 +37,9 @@ def menu_principal() -> None:
         print("2. Cargar modelo predictivo guardado (.joblib / .pkl)")
         print("3. Ver información del modelo cargado")
         print("4. Realizar predicción / visualizar resultados")
+        print("5. Preprocesar datos")
+        print("6. Separar en entrenamiento / test")
+        print("7. Entrenar y evaluar modelos")
         print("0. Salir")
 
         opcion = input("\nSelecciona una opción: ").strip()
@@ -41,6 +48,7 @@ def menu_principal() -> None:
             nuevos_datos = cargar_datos_cli()
             if nuevos_datos is not None:
                 datos_actuales = nuevos_datos
+                preprocesado, separacion = False, None
 
         elif opcion == "2":
             nuevo_modelo = cargar_modelo_cli()
@@ -60,6 +68,28 @@ def menu_principal() -> None:
                 datos_iniciales=datos_actuales,
                 paquete_modelo_inicial=paquete_modelo,
             )
+
+        elif opcion == "5":
+            if datos_actuales is None:
+                print("\n[AVISO] Carga primeiro os datos.")
+            else:
+                limpos = preprocesar_cli(datos_actuales)
+                if limpos is not None:
+                    datos_actuales, preprocesado, separacion = limpos, True, None
+
+        elif opcion == "6":
+            if not preprocesado:
+                print("\n[AVISO] Preprocesa primeiro os datos (opción 5).")
+            else:
+                separacion = separar_cli(datos_actuales)
+
+        elif opcion == "7":
+            if separacion is None:
+                print("\n[AVISO] Separa primeiro os datos (opción 6).")
+            else:
+                novo = crear_modelos_cli(datos_actuales, separacion)
+                if novo is not None:
+                    paquete_modelo = novo
 
         elif opcion == "0":
             print("\nCerrando la aplicación. ¡Hasta pronto!")

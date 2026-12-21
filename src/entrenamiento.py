@@ -1,8 +1,9 @@
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
 
 
-def entrenar_modelo(X_entrenamiento, y_entrenamiento):
+def entrenar_modelo(X_entrenamiento, y_entrenamiento, tipo="random_forest"):
     """Entrena un modelo utilizando solo el conjunto de entrenamiento."""
     try:
         entradas = np.asarray(X_entrenamiento, dtype=float)
@@ -25,13 +26,14 @@ def entrenar_modelo(X_entrenamiento, y_entrenamiento):
     if not np.isfinite(entradas).all() or not np.isfinite(salidas).all():
         raise ValueError("Los datos contienen valores vacíos o infinitos.")
 
-    modelo = RandomForestRegressor(
-        n_estimators=50,
-        max_depth=5,
-        random_state=42,
-    )
-    modelo.fit(entradas, salidas)
+    if tipo == "random_forest":
+        modelo = RandomForestRegressor(n_estimators=50, max_depth=5, random_state=42)
+    elif tipo == "regresion_lineal":
+        modelo = LinearRegression()
+    else:
+        raise ValueError(f"Tipo de modelo desconocido: {tipo}")
 
+    modelo.fit(entradas, salidas)
     return modelo
 
 

@@ -1,4 +1,4 @@
-from csv import reader
+from csv import reader, Sniffer, Error as CSVError
 from datetime import datetime
 import os
 from math import isfinite
@@ -6,6 +6,8 @@ from math import isfinite
 FORMATOS_DATA = [
     "%Y-%m-%d",
     "%d/%m/%Y",
+    "%Y-%m-%d %H:%M",
+    "%d/%m/%Y %H:%M",
     "%Y-%m-%d %H:%M:%S",
     "%d/%m/%Y %H:%M:%S",
 ]
@@ -22,6 +24,12 @@ def converter_valor(valor):
     except ValueError:
         pass
 
+    if valor.count(",") == 1:
+        try:
+            return float(valor.replace(",", "."))
+        except ValueError:
+            pass
+
     for formato in FORMATOS_DATA:
         try:
             return datetime.strptime(valor, formato)
@@ -29,7 +37,6 @@ def converter_valor(valor):
             pass
 
     return valor
-
 
 def cargar_datos_cli() -> dict | None:
     """Lista los CSV de la carpeta datos/, permite elegir uno y devuelve su contenido."""
@@ -65,8 +72,7 @@ def cargar_datos_cli() -> dict | None:
 
     ruta_completa = os.path.join(ruta_datos, datos)
     try:
-        with open(ruta_completa, "r", encoding="utf-8-sig") as f:
-            contido = list(reader(f))
+        contido = ler_csv_bruto(ruta_completa)
 
         if not contido:
             print("Erro: o ficheiro CSV está baleiro.")
@@ -95,14 +101,13 @@ def cargar_datos_cli() -> dict | None:
             "filas": contido_chuli,
         }
 
-    except FileNotFoundError:
-        print("Erro: ficheiro non atopado ou inválido")
+    except ValueError as e:
+        print(f"Erro: {e}")
         return None
 
 def leer_csv_para_modelo(ruta):
     """Lee un CSV y comprueba su estructura antes de seleccionar columnas."""
-    with open(ruta, "r", encoding="utf-8-sig", newline="") as archivo:
-        contenido = list(reader(archivo))
+    contenido = ler_csv_bruto(ruta)
 
     if not contenido:
         raise ValueError("El archivo CSV está vacío.")
@@ -189,6 +194,19 @@ def preprocesar_datos_modelo(datos, columnas):
         "salida": [registro[2] for registro in registros],
         "descartadas": descartadas,
     }
+
+def ler_csv_bruto(ruta):
+    """Deteta separador e aspas e devolve as linhas do CSV."""
+    try:
+        with open(ruta, "r", encoding="utf-8-sig", newline="") as f:
+            mostra = f.read(8192)
+            f.seek(0)
+            if "\0" in mostra:
+                raise ValueError("Archivo corrupto o binario.")
+            d = Sniffer().sniff(mostra, delimiters=",;\t|")
+            return list(reader(f, delimiter=d.delimiter, quotechar=d.quotechar))
+    except (CSVError, UnicodeError, OSError) as e:
+        raise ValueError(f"Formato de archivo inválido: {e}") from e
 
 if __name__ == "__main__":
     cargar_datos_cli()
