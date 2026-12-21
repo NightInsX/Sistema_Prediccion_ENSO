@@ -38,9 +38,13 @@ Sistema_Prediccion_ENSO/
 ├── src/                             # Código fuente de la aplicación
 │   ├── main.py                      # Menú principal interactivo (CLI)
 │   ├── entrada_datos.py             # Carga y validación de ficheros CSV
+│   ├── preprocesado.py              # Valores inexistentes y separación temporal
+│   ├── entrenamiento.py             # Definición, entrenamiento y evaluación de modelos
+│   ├── creador_modelos.py           # Comparación y guardado de los dos modelos
 │   ├── cargador_modelos.py          # Carga y verificación de modelos (.joblib / .pkl)
 │   ├── gestor_demanda.py            # Ventana temporal e inferencia de demanda prevista
-│   └── visualizador_demanda.py      # Interfaz gráfica (Tkinter + Matplotlib)
+│   ├── visualizador_demanda.py      # Interfaz gráfica (Tkinter + Matplotlib)
+│   └── modelos/                     # Modelos generados desde el menú
 ├── tests/                           # Pruebas unitarias y funcionales con Pytest
 │   ├── poc_serializacion.py         # Script de generación del modelo de prueba
 │   ├── modelo_serie_temporal.joblib # Modelo serializado de ejemplo
@@ -107,6 +111,9 @@ Al iniciar `src/main.py`, la cabecera muestra en todo momento el estado de los d
 2. **Cargar modelo predictivo guardado (`.joblib` / `.pkl`):** deserializa el paquete del modelo y comprueba que contiene todos los metadatos requeridos (`modelo`, `metodo`, `variable`, `parametros`, `metricas`, `fecha_entrenamiento`).
 3. **Ver información del modelo cargado:** muestra en consola los metadatos, hiperparámetros y métricas del modelo activo.
 4. **Realizar predicción / visualizar resultados:** abre el visualizador gráfico transfiriendo automáticamente los datos y el modelo ya cargados en sesión.
+5. **Preprocesar datos:** informa de los valores inexistentes de `demanda_real` y de los saltos temporales. Permite eliminar filas o rellenar con media, mediana o una constante, previa confirmación.
+6. **Separar en entrenamiento y test:** pide el tamaño de las ventanas en días, respetando el orden temporal. Requiere el paso 5.
+7. **Entrenar y evaluar:** entrena los dos modelos, muestra MAE, RMSE y MAPE, los guarda en `src/modelos/` y deja cargado el de menor RMSE en test. Requiere el paso 6.
 
 ![Menú principal en consola](docs/capturas/cli.png)
 
@@ -128,6 +135,24 @@ La ventana gráfica permite operar de forma autónoma o recibir los recursos pre
 ![Visualizador gráfico de demanda](docs/capturas/gui.png)
 
 ---
+
+## Modelos predictivos
+
+Ambos modelos se definen en `entrenamiento.py` y, desde el menú, usan los 24 valores anteriores de demanda real, las mismas ventanas y las mismas métricas:
+
+- **Regresión lineal:** modelo de referencia, simple y rápido.
+- **Random Forest** (50 árboles, profundidad máxima 5): capta relaciones no lineales, pero no extrapola fuera del rango visto en entrenamiento.
+
+La evaluación es a un paso: cada predicción usa los valores reales anteriores, por lo que no mide el error a medio plazo.
+
+### Librerías analizadas
+
+| Librería | Ventajas | Inconvenientes |
+|---|---|---|
+| scikit-learn | Interfaz común, sencilla y bien documentada | Los retardos y la separación temporal se hacen a mano |
+| statsmodels | ARIMA, suavizado exponencial e intervalos de predicción | Requiere más conocimiento estadístico |
+
+Se eligió scikit-learn por su simplicidad.
 
 ## Pruebas automatizadas e Integración Continua (Sprint 2)
 
@@ -157,3 +182,49 @@ El archivo `.github/workflows/ci.yml` automatiza la validación en cada `push` y
 4. Ejecuta `pytest -v` y bloquea la integración si alguna prueba falla.
 
 ![Ejecución correcta en GitHub Actions](docs/capturas/actions.png)
+
+
+## Entrenamiento y evaluación desde la interfaz
+Este botón entrena solo un Random Forest, con 3 retardos y separación 80/20, y no guarda el modelo en disco. Sus errores no son comparables con los de la opción 7 del menú.
+
+1. Ejecutar `python src/visualizador_demanda.py`.
+2. Cargar un CSV con las columnas `fecha`, `demanda_real` y `demanda_programada`.
+3. Pulsar «Entrenar nuevo modelo».
+
+El modelo utiliza los tres valores anteriores de demanda real para predecir el siguiente. Las muestras se separan en orden temporal: aproximadamente un 80 % para entrenamiento y el resto para test.
+
+Se muestran MAE y RMSE, calculados exclusivamente sobre el conjunto de test y expresados en MW. La interfaz avisa si faltan datos o se produce un error.
+
+El CSV de ejemplo de cinco registros permite comprobar el funcionamiento, pero solo genera una muestra de entrenamiento y una de test; no permite valorar de forma fiable la calidad predictiva.
+
+### Pruebas
+
+Ejecutar desde la raíz del proyecto:
+
+```bash
+python -m pytest -v
+```
+
+Se han añadido seis pruebas de preparación temporal, validación de entradas, evaluación y conservación de los datos originales. La suite completa contiene doce pruebas.
+
+Se fija `scikit-learn==1.9.0` para mantener la compatibilidad con el modelo de ejemplo guardado en el repositorio.
+
+### Información del modelo
+
+El botón «Información del modelo» abre una ventana con la variable
+observada, el paso temporal, el método predictivo, sus hiperparámetros
+y las métricas registradas. Si no hay modelo, se muestra un aviso.
+
+La predicción utiliza los valores anteriores de demanda real cuando
+están disponibles en la ventana temporal.
+
+### Verificación del incremento
+
+La suite completa pasó las 12 pruebas en local. GitHub Actions también
+finalizó correctamente tras los últimos cambios.
+
+Durante la verificación se corrigieron dos problemas:
+- Incompatibilidad del modelo guardado con scikit-learn 1.10.0:
+  se fijó la versión 1.9.0.
+- Error de importación de src en CI:
+  se cambió la ejecución a python -m pytest -v.

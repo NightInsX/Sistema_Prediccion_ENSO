@@ -64,7 +64,14 @@ def generar_demanda_prevista(ventana_temporal: dict, paquete_modelo: dict | None
     modelo = paquete_modelo["modelo"]
     pasos = ventana_temporal["pasos"]
     n_features = getattr(modelo, "n_features_in_", 1)
-    serie_real = ventana_temporal.get("demanda_real")
+    columna_entrada = paquete_modelo.get("columna_entrada", "demanda_real")
+    serie_real = ventana_temporal.get(columna_entrada)
+
+    if "columna_entrada" in paquete_modelo:
+        if serie_real is None or len(serie_real) != len(pasos):
+            raise ValueError(
+                f"No hay datos compatibles para la entrada '{columna_entrada}'."
+            )
 
     # Construye la matriz de entrada X adaptada al número de variables que espera el modelo
     caracteristicas = []
@@ -110,6 +117,8 @@ def crear_ventana_temporal(datos_demanda: dict) -> dict:
 
     ventana = {
         "pasos": pasos,
+        "demanda_real": datos_demanda.get("demanda_real"),
+        "demanda_programada": datos_demanda.get("demanda_programada"),
         "inicio": inicio,
         "fin": fin,
         "total_pasos": len(pasos),

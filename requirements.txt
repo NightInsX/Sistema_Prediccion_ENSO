@@ -1,5 +1,5 @@
 numpy
-scikit-learn
+scikit-learn==1.9.0
 joblib
 matplotlib
 pytest
